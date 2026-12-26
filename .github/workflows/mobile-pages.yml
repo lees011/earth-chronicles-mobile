@@ -27,7 +27,10 @@ jobs:
           mkdir -p "$HOME/.local/share/godot/export_templates"
           mv /tmp/godot-templates/templates "$HOME/.local/share/godot/export_templates/4.5.1.stable"
       - name: Extract mobile source
-        run: unzip -q earth-chronicles-mobile-source.zip -d source
+        run: |
+          unzip -q earth-chronicles-mobile-source.zip -d source
+          sed -i '/^\[rendering\]/a textures/vram_compression/import_etc2_astc=true' source/project.godot
+          sed -i 's|vram_texture_compression/for_desktop=false|vram_texture_compression/for_desktop=true|' source/export_presets.cfg
       - name: Import and export mobile Web game
         run: |
           set -eux
