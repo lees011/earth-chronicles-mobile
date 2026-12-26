@@ -1,0 +1,55 @@
+name: Build and publish iPhone web game
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.5.1 and export templates
+        run: |
+          set -eux
+          curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot_v4.5.1-stable_linux.x86_64
+          echo /tmp/godot >> "$GITHUB_PATH"
+          curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable_export_templates.tpz -o /tmp/templates.tpz
+          unzip -q /tmp/templates.tpz -d /tmp/godot-templates
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mv /tmp/godot-templates/templates "$HOME/.local/share/godot/export_templates/4.5.1.stable"
+      - name: Extract mobile source
+        run: unzip -q earth-chronicles-mobile-source.zip -d source
+      - name: Import and export mobile Web game
+        run: |
+          set -eux
+          mkdir -p "$GITHUB_WORKSPACE/site"
+          Godot_v4.5.1-stable_linux.x86_64 --headless --path source --editor --import --quit
+          Godot_v4.5.1-stable_linux.x86_64 --headless --path source --export-release "iPhone Web" "$GITHUB_WORKSPACE/site/game.html"
+          cp source/mobile_index.html site/index.html
+          cp source/NOTICE.md source/CC-BY-4.0.txt source/GODOT-MIT.txt source/GODOT-COPYRIGHT.txt site/
+          touch site/.nojekyll
+          test -s site/game.wasm
+          test -s site/game.pck
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
